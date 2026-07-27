@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Minha Estante Digital</title>
+    
+    <!-- Tailwind CSS para estilização rápida e responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Biblioteca Html5-Qrcode para leitura de código de barras pela câmera -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    
+    <!-- Fonte Inter para um visual moderno e limpo -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        body { 
+            font-family: 'Inter', sans-serif; 
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        /* Estilização da barra de rolagem */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        /* Utilitários de truncamento de texto */
+        .line-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .line-clamp-1 {
+            display: -webkit-box;
+            -webkit-line-clamp: 1;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        /* Animações suaves para os modais */
+        .modal-enter { animation: fadeIn 0.2s ease-out forwards; }
+        .modal-content-enter { animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px) scale(0.96); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* Removendo setas do input number */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] { -moz-appearance: textfield; }
+
+        /* Ajuste do leitor de câmera */
+        #reader video {
+            border-radius: 0.75rem;
+            object-fit: cover !important;
+            width: 100% !important;
+            height: 100% !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 pb-20 selection:bg-indigo-200 selection:text-indigo-900 flex flex-col">
+
+    <nav class="bg-indigo-600 text-white shadow-md sticky top-0 z-30 px-3 sm:px-6 py-3">
+        <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
+            
+            <!-- Logo e Título -->
+            <div class="flex items-center gap-2 cursor-pointer select-none" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
+                <div class="bg-indigo-500/50 p-2 rounded-xl border border-indigo-400/30">
+                    <svg class="w-6 h-6 sm:w-7 sm:h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                </div>
+                <h1 class="text-lg sm:text-2xl font-bold tracking-tight">Estante Digital</h1>
+            </div>
+
+            <!-- Botões de Ação na Nav -->
+            <div class="flex items-center gap-2">
+                <button onclick="openFormModal()" class="bg-indigo-700/60 hover:bg-indigo-700 text-white border border-indigo-400/30 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl font-medium transition-all text-xs sm:text-sm flex items-center gap-1.5 active:scale-95 min-h-[40px]" title="Cadastrar livro manualmente">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    <span>Manual</span>
+                </button>
+
+                <button onclick="openScanner()" class="bg-white text-indigo-600 px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-xl font-bold shadow-sm hover:bg-indigo-50 hover:shadow transition-all active:scale-95 flex items-center gap-2 text-xs sm:text-sm min-h-[40px]">
+                    <svg class="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    <span class="hidden sm:inline">Escanear ISBN</span>
+                    <span class="sm:hidden">Escanear</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="p-3 sm:p-6 max-w-6xl mx-auto w-full flex-grow">
+        
+        <!-- Barra de Filtro / Busca -->
+        <div id="searchBarContainer" class="mb-5 hidden">
+            <div class="relative w-full max-w-md">
+                <input type="text" id="searchInput" placeholder="Buscar por título, autor ou ISBN..." class="w-full pl-10 pr-4 py-2.5 sm:py-3 bg-white border border-slate-200 rounded-xl shadow-sm outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm text-slate-700 transition-all" oninput="filterBooks()">
+                <svg class="w-5 h-5 text-slate-400 absolute left-3 top-3 sm:top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+            </div>
+        </div>
+
+        <!-- Grid de Livros -->
+        <div id="booksGrid" class="grid grid-cols-2 xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-5 hidden">
+            <!-- Cards de livros injetados via JS -->
+        </div>
+        
+        <!-- Estado Vazio -->
+        <div id="emptyState" class="flex flex-col items-center justify-center my-auto py-12 px-4 text-center">
+            <div class="bg-indigo-50 p-5 sm:p-6 rounded-3xl mb-5 text-indigo-600 shadow-inner">
+                <svg class="h-12 w-12 sm:h-16 sm:w-16" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                </svg>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-800 mb-2">Sua estante está vazia</h2>
+            <p class="text-slate-500 max-w-sm mb-6 text-xs sm:text-sm leading-relaxed">Escaneie o código de barras de um livro físico com a câmera ou cadastre as informações manualmente.</p>
+            <div class="flex flex-col sm:flex-row gap-3 w-full max-w-xs sm:max-w-md justify-center">
+                <button onclick="openScanner()" class="w-full sm:w-auto bg-indigo-600 text-white px-6 py-3 rounded-xl font-semibold shadow-md hover:bg-indigo-700 transition-all active:scale-95 flex items-center justify-center gap-2 text-xs sm:text-sm min-h-[48px]">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path></svg>
+                    Escanear ISBN
+                </button>
+                <button onclick="openFormModal()" class="w-full sm:w-auto bg-slate-200 text-slate-700 hover:bg-slate-300 px-6 py-3 rounded-xl font-semibold transition-all active:scale-95 flex items-center justify-center gap-2 text-xs sm:text-sm min-h-[48px]">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                    Cadastrar Manual
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal do Scanner de Código de Barras -->
+    <div id="scannerModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm hidden justify-center items-center z-50 p-3 sm:p-4 transition-opacity">
+        <div id="scannerContent" class="bg-white p-4 sm:p-6 rounded-2xl shadow-2xl w-full max-w-md mx-auto flex flex-col max-h-[95vh] overflow-y-auto">
+            
+            <div class="flex justify-between items-center mb-3">
+                <h2 class="text-lg sm:text-xl font-bold text-slate-800">Escanear ISBN</h2>
+                <button onclick="closeScanner()" class="text-slate-400 hover:text-rose-500 p-2 rounded-full transition-colors min-w-[40px] min-h-[40px] flex items-center justify-center">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <!-- Container do Video da Câmera -->
+            <div class="rounded-xl overflow-hidden bg-slate-900 relative shadow-inner h-52 sm:h-64 flex items-center justify-center">
+                <div id="reader" class="w-full h-full"></div>
+            </div>
+            
+            <p class="text-xs text-slate-500 mt-3 text-center font-medium">
+                Aponte a câmera para o código de barras (ISBN) na contracapa do livro.
+            </p>
+            
+            <div class="relative flex py-3 items-center">
+                <div class="flex-grow border-t border-slate-200"></div>
+                <span class="flex-shrink-0 mx-3 text-slate-400 text-[10px] font-bold tracking-widest uppercase">OU Digite</span>
+                <div class="flex-grow border-t border-slate-200"></div>
+            </div>
+            
+            <!-- Busca Manual por Texto -->
+            <div class="flex gap-2">
+                <input type="text" id="manualIsbn" placeholder="Digite o ISBN" class="w-full px-3.5 py-2.5 bg-slate-100 border border-transparent rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all text-slate-700 placeholder-slate-400 text-xs sm:text-sm font-medium" onkeypress="if(event.key === 'Enter') searchManualIsbn()">
+                <button onclick="searchManualIsbn()" class="bg-indigo-600 text-white px-4 py-2.5 rounded-xl font-semibold hover:bg-indigo-700 shadow-md transition-all active:scale-95 text-xs sm:text-sm min-h-[42px] flex-shrink-0">Buscar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Detalhes do Livro, Progresso, Avaliação e Tempo de Leitura -->
+    <div id="bookModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm hidden justify-center items-center z-50 p-3 sm:p-6 transition-opacity">
+        <div id="bookModalContent" class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[92vh]">
+            <!-- Conteúdo do modal de detalhes montado via JS -->
+        </div>
+    </div>
+
+    <!-- Modal de Formulário Manual (Criar / Editar Livro) -->
+    <div id="formModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm hidden justify-center items-center z-50 p-3 sm:p-6 transition-opacity">
+        <div id="formModalContent" class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[92vh]">
+            <div class="bg-slate-100 px-4 sm:px-6 py-3.5 border-b border-slate-200 flex justify-between items-center">
+                <h3 id="formModalTitle" class="text-base sm:text-lg font-bold text-slate-800">Cadastrar Livro</h3>
+                <button onclick="closeFormModal()" class="text-slate-400 hover:text-rose-500 p-1.5 rounded-full transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <form id="bookForm" onsubmit="saveBookForm(event)" class="p-4 sm:p-6 space-y-3.5 overflow-y-auto">
+                <input type="hidden" id="editBookId">
+                
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Título do Livro *</label>
+                    <input type="text" id="formTitle" required placeholder="Ex: Dom Casmurro" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-xs sm:text-sm">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Autor *</label>
+                    <input type="text" id="formAuthor" required placeholder="Ex: Machado de Assis" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-xs sm:text-sm">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Tradutor</label>
+                        <input type="text" id="formTranslator" placeholder="Ex: Mario Quintana" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-xs sm:text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Idioma</label>
+                        <input type="text" id="formLanguage" placeholder="Ex: Português" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-xs sm:text-sm">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Editora</label>
+                        <input type="text" id="formPublisher" placeholder="Ex: Companhia das Letras" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-xs sm:text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Data / Ano da Publicação</label>
+                        <input type="text" id="formYear" placeholder="Ex: 1899" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-xs sm:text-sm">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Descrição / Sinopse</label>
+                    <textarea id="formDescription" rows="3" placeholder="Resumo do livro..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-xs sm:text-sm resize-none"></textarea>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">ISBN</label>
+                        <input type="text" id="formIsbn" placeholder="978000000" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-xs sm:text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Total Págs *</label>
+                        <input type="number" id="formTotalPages" min="1" required placeholder="200" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-xs sm:text-sm">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Início Leitura</label>
+                        <input type="date" id="formStartDate" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-xs sm:text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Fim Leitura</label>
+                        <input type="date" id="formEndDate" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-xs sm:text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Classificação</label>
+                        <select id="formRating" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-xs sm:text-sm">
+                            <option value="0">Sem avaliação</option>
+                            <option value="1">⭐ (1)</option>
+                            <option value="2">⭐⭐ (2)</option>
+                            <option value="3">⭐⭐⭐ (3)</option>
+                            <option value="4">⭐⭐⭐⭐ (4)</option>
+                            <option value="5">⭐⭐⭐⭐⭐ (5)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">URL da Imagem da Capa</label>
+                    <input type="url" id="formCover" placeholder="https://exemplo.com/capa.jpg" oninput="updateCoverPreview()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white text-xs sm:text-sm">
+                </div>
+
+                <div class="flex items-center gap-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                    <div class="w-12 h-16 bg-slate-200 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center text-slate-400 font-bold text-[10px]">
+                        <img id="coverPreview" class="w-full h-full object-cover hidden" alt="Prévia">
+                        <span id="coverPreviewPlaceholder">Sem Capa</span>
+                    </div>
+                    <p class="text-xs text-slate-500">Deixe em branco para gerar uma capa padrão automaticamente.</p>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeFormModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 font-semibold text-xs sm:text-sm">Cancelar</button>
+                    <button type="submit" class="px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 font-semibold text-xs sm:text-sm shadow-md">Salvar Livro</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Container de Notificações Toast -->
+    <div id="toastContainer" class="fixed bottom-4 right-3 left-3 sm:left-auto sm:right-6 z-[60] flex flex-col gap-2 pointer-events-none items-center sm:items-end"></div>
+
+    <script>
+        // Estado da aplicação
+        let books = JSON.parse(localStorage.getItem('my_digital_bookshelf')) || [];
+        let html5QrCode = null;
+        let isScanning = false;
+        let currentEditingBookId = null;
+        let activeBookTab = 'notas';
+
+        // Persistência local
+        function saveBooks() {
+            localStorage.setItem('my_digital_bookshelf', JSON.stringify(books));
+        }
+
+        // Inicialização
+        document.addEventListener('DOMContentLoaded', () => {
+            renderBooks();
+        });
+
+        // Calcula o total de dias entre data de início e fim (ou até hoje se não concluído)
+        function calculateReadingDays(startDate, endDate) {
+            if (!startDate) return null;
+            const start = new Date(startDate + 'T00:00:00');
+            const end = endDate ? new Date(endDate + 'T00:00:00') : new Date();
+            
+            start.setHours(0, 0, 0, 0);
+            end.setHours(0, 0, 0, 0);
+
+            if (isNaN(start.getTime()) || isNaN(end.getTime())) return null;
+
+            const diffTime = end.getTime() - start.getTime();
+            const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1; // Inclui o dia de início
+
+            return diffDays > 0 ? diffDays : 1;
+        }
+
+        function getReadingDaysText(book) {
+            if (!book.startDate) return null;
+            
+            const days = calculateReadingDays(book.startDate, book.endDate);
+            if (!days) return null;
+            
+            if (book.endDate) {
+                return `${days} ${days === 1 ? 'dia' : 'dias'}`;
+            } else {
+                return `Lendo há ${days} ${days === 1 ? 'dia' : 'dias'}`;
+            }
+        }
+
+        // Sistema customizado de Notificações Toast
+        function showToast(message, type = 'success', duration = 3000) {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            let bgColor = 'bg-slate-800';
+            let icon = '';
+            
+            if (type === 'success') {
+                bgColor = 'bg-emerald-600';
+                icon = `<svg class="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+            } else if (type === 'error') {
+                bgColor = 'bg-rose-600';
+                icon = `<svg class="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+            } else {
+                bgColor = 'bg-indigo-600';
+                icon = `<svg class="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+            }
+
+            toast.className = `${bgColor} text-white px-3.5 py-2.5 rounded-xl shadow-lg font-medium transform transition-all duration-300 translate-y-full opacity-0 flex items-center gap-2 text-xs sm:text-sm max-w-[95vw] pointer-events-auto`;
+            toast.innerHTML = `${icon} <span class="line-clamp-2">${message}</span>`;
+            
+            container.appendChild(toast);
+            
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-full', 'opacity-0');
+            });
+            
+            if (duration > 0) {
+                setTimeout(() => {
+                    toast.classList.add('translate-y-full', 'opacity-0');
+                    setTimeout(() => toast.remove(), 300);
+                }, duration);
+            }
+        }
+
+        // Formata minutos em string legível (ex: 135 min -> "2h 15m")
+        function formatReadingTime(totalMinutes) {
+            if (!totalMinutes || totalMinutes <= 0) return "0m";
+            const h = Math.floor(totalMinutes / 60);
+            const m = totalMinutes % 60;
+            if (h > 0 && m > 0) return `${h}h ${m}m`;
+            if (h > 0) return `${h}h`;
+            return `${m}m`;
+        }
+
+        // Renderiza estrelas em HTML
+        function renderStarsHTML(rating, sizeClass = "w-3.5 h-3.5") {
+            let html = '<div class="flex items-center text-amber-400 gap-0.5">';
+            for (let i = 1; i <= 5; i++) {
+                if (i <= rating) {
+                    html += `<svg class="${sizeClass} fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>`;
+                } else {
+                    html += `<svg class="${sizeClass} text-slate-300 fill-current" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>`;
+                }
+            }
+            html += '</div>';
+            return html;
+        }
+
+        function renderBooks(filteredList = null) {
+            const grid = document.getElementById('booksGrid');
+            const emptyState = document.getElementById('emptyState');
+            const searchContainer = document.getElementById('searchBarContainer');
+            
+            const listToRender = filteredList !== null ? filteredList : books;
+            grid.innerHTML = '';
+            
+            if (books.length === 0) {
+                emptyState.classList.remove('hidden');
+                grid.classList.add('hidden');
+                searchContainer.classList.add('hidden');
+                return;
+            }
+            
+            emptyState.classList.add('hidden');
+            grid.classList.remove('hidden');
+            searchContainer.classList.remove('hidden');
+
+            if (listToRender.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full py-10 text-center text-slate-400 font-medium text-xs sm:text-sm">
+                        Nenhum livro encontrado para sua busca.
+                    </div>
+                `;
+                return;
+            }
+            
+            listToRender.forEach(book => {
+                const total = book.totalPages > 0 ? book.totalPages : 1;
+                let percentage = Math.round((book.readPages / total) * 100);
+                if (percentage > 100) percentage = 100;
+
+                const rating = book.rating || 0;
+                const daysBadgeText = getReadingDaysText(book);
+                
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col overflow-hidden border border-slate-100 group relative';
+                card.onclick = () => openBookDetails(book.id);
+                
+                card.innerHTML = `
+                    <div class="aspect-[2/3] w-full bg-slate-100 flex items-center justify-center overflow-hidden relative">
+                        <img src="${book.cover}" alt="Capa" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.onerror=null; this.src='https://placehold.co/240x360/e2e8f0/475569?text=Sem+Capa'">
+                        <div class="absolute top-2 left-2 bg-slate-900/80 backdrop-blur text-white text-[9px] font-semibold px-2 py-0.5 rounded-md flex items-center gap-1 shadow">
+                            <svg class="w-2.5 h-2.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                            <span>${book.totalPages || 0} págs</span>
+                        </div>
+                        ${percentage === 100 ? `<div class="absolute top-2 right-2 bg-emerald-500 text-white rounded-full p-1 shadow-md" title="Leitura Concluída"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg></div>` : ''}
+                        ${daysBadgeText ? `<div class="absolute bottom-2 left-2 bg-slate-900/80 backdrop-blur text-white text-[9px] font-semibold px-2 py-0.5 rounded-md flex items-center gap-1 shadow"><svg class="w-2.5 h-2.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>${daysBadgeText}</div>` : ''}
+                    </div>
+                    <div class="p-2.5 sm:p-3.5 flex flex-col flex-grow">
+                        <h3 class="font-bold text-xs sm:text-sm text-slate-800 line-clamp-2 leading-snug" title="${book.title}">${book.title}</h3>
+                        <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5 line-clamp-1">${book.author}${book.year && book.year !== 'N/D' ? ` • ${book.year}` : ''}</p>
+                        
+                        <div class="mt-2 mb-1">
+                            ${rating > 0 ? renderStarsHTML(rating, "w-3 h-3") : '<span class="text-[9px] text-slate-300 italic">Sem avaliação</span>'}
+                        </div>
+
+                        <div class="mt-auto pt-2">
+                            <div class="flex justify-between items-end mb-1">
+                                <span class="text-[9px] sm:text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Progresso</span>
+                                <span class="text-[9px] sm:text-[10px] font-bold ${percentage === 100 ? 'text-emerald-500' : 'text-indigo-600'}">${percentage}%</span>
+                            </div>
+                            <div class="w-full bg-slate-100 rounded-full h-1.5 sm:h-2 overflow-hidden shadow-inner">
+                                <div class="${percentage === 100 ? 'bg-emerald-500' : 'bg-gradient-to-r from-indigo-500 to-purple-500'} h-full rounded-full transition-all duration-700 ease-out" style="width: ${percentage}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // Filtro de busca em tempo real
+        function filterBooks() {
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            if (!query) {
+                renderBooks();
+                return;
+            }
+            const filtered = books.filter(b => 
+                (b.title && b.title.toLowerCase().includes(query)) ||
+                (b.author && b.author.toLowerCase().includes(query)) ||
+                (b.isbn && b.isbn.toLowerCase().includes(query))
+            );
+            renderBooks(filtered);
+        }
+
+        function openScanner() {
+            const modal = document.getElementById('scannerModal');
+            const content = document.getElementById('scannerContent');
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex', 'modal-enter');
+            content.classList.add('modal-content-enter');
+            
+            if (!html5QrCode) {
+                html5QrCode = new Html5Qrcode("reader");
+            }
+            
+            const config = { 
+                fps: 10, 
+                qrbox: { width: 240, height: 110 },
+                aspectRatio: 1.0
+            };
+            
+            html5QrCode.start(
+                { facingMode: "environment" },
+                config,
+                (decodedText) => {
+                    if (isScanning) {
+                        closeScanner();
+                        showToast(`ISBN Identificado: ${decodedText}`, 'info', 2000);
+                        fetchBookInfo(decodedText);
+                    }
+                },
+                () => {}
+            ).then(() => {
+                isScanning = true;
+            }).catch(err => {
+                console.error("Erro na câmera:", err);
+                showToast("Não foi possível acessar a câmera. Digite o ISBN.", "error", 4000);
+            });
+        }
+
+        function closeScanner() {
+            const modal = document.getElementById('scannerModal');
+            const content = document.getElementById('scannerContent');
+            
+            modal.classList.add('hidden');
+            modal.classList.remove('flex', 'modal-enter');
+            content.classList.remove('modal-content-enter');
+            document.getElementById('manualIsbn').value = '';
+            
+            if (html5QrCode && isScanning) {
+                html5QrCode.stop().then(() => {
+                    html5QrCode.clear();
+                    isScanning = false;
+                }).catch(err => console.error("Erro ao parar scanner:", err));
+            }
+        }
+
+        function searchManualIsbn() {
+            const input = document.getElementById('manualIsbn');
+            const isbn = input.value.trim();
+            if (isbn.length > 5) {
+                closeScanner();
+                fetchBookInfo(isbn);
+            } else {
+                showToast("Digite um ISBN válido.", "error");
+            }
+        }
+
+        // Busca de dados em APIs externas (Google Books & Open Library)
+        async function fetchBookInfo(isbn) {
+            showToast("Buscando informações do livro...", "info", 4000);
+            
+            const cleanIsbn = isbn.replace(/[^0-9X]/gi, '');
+            
+            if (books.find(b => b.isbn === cleanIsbn && cleanIsbn !== '')) {
+                showToast("Este livro já está na sua estante!", "error");
+                return;
+            }
+
+            try {
+                const response = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${cleanIsbn}`);
+                const data = await response.json();
+                
+                if (data.items && data.items.length > 0) {
+                    const volumeInfo = data.items[0].volumeInfo;
+                    
+                    let coverUrl = "https://placehold.co/240x360/e2e8f0/475569?text=Sem+Capa";
+                    if (volumeInfo.imageLinks) {
+                        coverUrl = (volumeInfo.imageLinks.thumbnail || volumeInfo.imageLinks.smallThumbnail).replace('http:', 'https:');
+                    }
+                    
+                    const book = {
+                        id: Date.now().toString(),
+                        isbn: cleanIsbn,
+                        title: volumeInfo.title || "Título Desconhecido",
+                        author: volumeInfo.authors ? volumeInfo.authors.join(", ") : "Autor Desconhecido",
+                        translator: "",
+                        language: volumeInfo.language ? (volumeInfo.language === 'pt' ? 'Português' : volumeInfo.language.toUpperCase()) : "Português",
+                        publisher: volumeInfo.publisher || "Editora Desconhecida",
+                        year: volumeInfo.publishedDate || "N/D",
+                        description: volumeInfo.description || "",
+                        cover: coverUrl,
+                        totalPages: volumeInfo.pageCount || 200,
+                        readPages: 0,
+                        rating: 0,
+                        startDate: "",
+                        endDate: "",
+                        quotes: []
+                    };
+                    
+                    addBookToLibrary(book);
+                } else {
+                    fetchOpenLibraryFallback(cleanIsbn);
+                }
+            } catch (e) {
+                console.error("Erro API Google Books:", e);
+                fetchOpenLibraryFallback(cleanIsbn);
+            }
+        }
+
+        async function fetchOpenLibraryFallback(isbn) {
+            try {
+                const response = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`);
+                const data = await response.json();
+                const bookKey = `ISBN:${isbn}`;
+                
+                if (data && data[bookKey]) {
+                    const info = data[bookKey];
+                    
+                    const book = {
+                        id: Date.now().toString(),
+                        isbn: isbn,
+                        title: info.title || "Título Desconhecido",
+                        author: info.authors ? info.authors.map(a => a.name).join(", ") : "Autor Desconhecido",
+                        translator: "",
+                        language: "Português",
+                        publisher: info.publishers ? info.publishers.map(p => p.name).join(", ") : "N/D",
+                        year: info.publish_date || "N/D",
+                        description: info.notes || info.subtitle || "",
+                        cover: info.cover ? (info.cover.large || info.cover.medium) : "https://placehold.co/240x360/e2e8f0/475569?text=Sem+Capa",
+                        totalPages: info.number_of_pages || 200,
+                        readPages: 0,
+                        rating: 0,
+                        startDate: "",
+                        endDate: "",
+                        quotes: []
+                    };
+                    
+                    addBookToLibrary(book);
+                } else {
+                     showToast("Livro não encontrado online. Preencha manualmente.", "info", 4000);
+                     openFormModal(null, { isbn: isbn });
+                }
+            } catch (e) {
+                console.error("Erro Open Library Fallback:", e);
+                showToast("Falha ao buscar. Cadastre manualmente.", "info", 4000);
+                openFormModal(null, { isbn: isbn });
+            }
+        }
+
+        function addBookToLibrary(book) {
+            books.unshift(book);
+            saveBooks();
+            renderBooks();
+            showToast("Livro adicionado à estante!", "success");
+            setTimeout(() => openBookDetails(book.id), 400);
+        }
+
+        function switchBookTab(tabName) {
+            activeBookTab = tabName;
+            
+            const btnNotas = document.getElementById('btnTabNotas');
+            const btnInfo = document.getElementById('btnTabInfo');
+            const contentNotas = document.getElementById('tabNotasContent');
+            const contentInfo = document.getElementById('tabInfoContent');
+
+            if (!btnNotas || !btnInfo || !contentNotas || !contentInfo) return;
+
+            if (tabName === 'notas') {
+                btnNotas.className = "flex-1 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-indigo-600 text-indigo-600 flex items-center justify-center gap-1.5 transition-colors";
+                btnInfo.className = "flex-1 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-600 flex items-center justify-center gap-1.5 transition-colors";
+                contentNotas.classList.remove('hidden');
+                contentInfo.classList.add('hidden');
+            } else {
+                btnInfo.className = "flex-1 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-indigo-600 text-indigo-600 flex items-center justify-center gap-1.5 transition-colors";
+                btnNotas.className = "flex-1 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-600 flex items-center justify-center gap-1.5 transition-colors";
+                contentInfo.classList.remove('hidden');
+                contentNotas.classList.add('hidden');
+            }
+        }
+
+        function openBookDetails(id) {
+            const book = books.find(b => b.id === id);
+            if (!book) return;
+            currentEditingBookId = id;
+            if (!book.quotes) book.quotes = [];
+
+            const modal = document.getElementById('bookModal');
+            const content = document.getElementById('bookModalContent');
+            
+            const total = book.totalPages > 0 ? book.totalPages : 1;
+            const percentage = Math.round((book.readPages / total) * 100);
+            const currentRating = book.rating || 0;
+            const readingDaysText = getReadingDaysText(book) || "Datas não informadas";
+
+            content.innerHTML = `
+                <!-- Cabeçalho do Livro -->
+                <div class="relative bg-gradient-to-br from-indigo-50 to-slate-100 p-4 sm:p-5 flex flex-col sm:flex-row gap-4 border-b border-slate-200">
+                    <button onclick="closeBookDetails()" class="absolute top-2.5 right-2.5 text-slate-400 hover:text-slate-800 bg-white/80 backdrop-blur rounded-full p-2 transition-all z-10 shadow-sm">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                    
+                    <div class="flex-shrink-0 mx-auto sm:mx-0 w-24 sm:w-28 aspect-[2/3] shadow-lg rounded-xl overflow-hidden border-2 border-white bg-slate-200 cursor-pointer" onclick="openFormModal('${book.id}')" title="Clique para editar capa">
+                        <img src="${book.cover}" alt="Capa" class="w-full h-full object-cover" onerror="this.onerror=null; this.src='https://placehold.co/240x360/e2e8f0/475569?text=Sem+Capa'">
+                    </div>
+                    
+                    <div class="flex flex-col justify-between flex-grow text-center sm:text-left pr-4">
+                        <div>
+                            <div class="flex items-start justify-center sm:justify-start gap-1.5 mb-1">
+                                <h2 class="text-base sm:text-lg font-bold text-slate-800 leading-tight">${book.title}</h2>
+                                <button onclick="openFormModal('${book.id}')" title="Editar Livro" class="text-indigo-600 hover:text-indigo-800 p-1 hover:bg-indigo-100 rounded-lg transition-colors flex-shrink-0">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                </button>
+                            </div>
+                            <p class="text-xs sm:text-sm font-semibold text-indigo-600 mb-2">${book.author}${book.year && book.year !== 'N/D' ? ` • ${book.year}` : ''}</p>
+                        </div>
+                        
+                        <div class="flex items-center justify-center sm:justify-start gap-2 text-xs text-slate-500">
+                            <span class="bg-indigo-100 text-indigo-700 font-bold px-2 py-0.5 rounded-md text-[10px]">${book.language || 'Português'}</span>
+                            <span>•</span>
+                            <span>${book.totalPages} págs</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Barra de Abas (Notas vs Informações) -->
+                <div class="flex border-b border-slate-200 bg-slate-50 px-2 pt-1">
+                    <button id="btnTabNotas" onclick="switchBookTab('notas')" class="flex-1 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-indigo-600 text-indigo-600 flex items-center justify-center gap-1.5 transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                        Notas & Progresso
+                    </button>
+                    <button id="btnTabInfo" onclick="switchBookTab('info')" class="flex-1 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-600 flex items-center justify-center gap-1.5 transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        Informações
+                    </button>
+                </div>
+
+                <!-- Conteúdo das Abas -->
+                <div class="p-4 sm:p-5 bg-white overflow-y-auto max-h-[60vh]">
+                    
+                    <!-- ABA 1: NOTAS, AVALIAÇÃO, PÁGINAS LIDAS, TEMPO DE LEITURA E CITAÇÕES -->
+                    <div id="tabNotasContent" class="space-y-4">
+                        
+                        <!-- Avaliação por Estrelas -->
+                        <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">Sua Avaliação:</span>
+                            <div id="starContainer" class="flex items-center text-amber-400 cursor-pointer">
+                                ${[1, 2, 3, 4, 5].map(star => `
+                                    <button onclick="setBookRating(${star})" class="p-0.5 hover:scale-125 transition-transform" title="${star} estrela(s)">
+                                        <svg class="w-5 h-5 ${star <= currentRating ? 'fill-current text-amber-400' : 'text-slate-300 fill-current'}" viewBox="0 0 20 20">
+                                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                                        </svg>
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <!-- Páginas Lidas -->
+                        <div class="border border-slate-200 p-3.5 rounded-2xl space-y-2">
+                            <div class="flex justify-between items-end">
+                                <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Páginas Lidas</h3>
+                                <span id="modalPercentage" class="text-xs font-bold text-indigo-600">${percentage}%</span>
+                            </div>
+                            
+                            <div class="flex flex-col sm:flex-row items-center gap-2.5">
+                                <input type="range" id="progressRange" min="0" max="${total}" value="${book.readPages}" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" oninput="syncInputs('range')">
+                                
+                                <div class="flex items-center gap-1.5 bg-slate-50 rounded-xl px-3 py-1.5 border border-slate-200 shadow-inner w-full sm:w-auto justify-center flex-shrink-0">
+                                    <input type="number" id="progressNumber" min="0" max="${total}" value="${book.readPages}" class="w-14 p-1 bg-white border border-slate-300 rounded shadow-sm text-center font-bold text-indigo-700 outline-none focus:ring-2 focus:ring-indigo-500 text-xs sm:text-sm" oninput="syncInputs('number')">
+                                    <span class="text-slate-400 text-xs font-medium">de ${total} págs</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tempo de Leitura -->
+                        <div class="bg-indigo-50/70 p-3.5 rounded-2xl border border-indigo-100 space-y-3">
+                            <div class="flex justify-between items-center">
+                                <div class="flex items-center gap-1.5 text-indigo-900 font-bold text-xs sm:text-sm">
+                                    <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                    <span>Tempo de Leitura</span>
+                                </div>
+                                <span id="readingDaysDisplay" class="font-extrabold text-indigo-700 text-xs sm:text-sm bg-white px-2.5 py-1 rounded-lg border border-indigo-200 shadow-sm">${readingDaysText}</span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-white p-2.5 rounded-xl border border-indigo-100 shadow-sm">
+                                <div>
+                                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Data de Início</label>
+                                    <input type="date" id="detailStartDate" value="${book.startDate || ''}" onchange="updateDetailDates()" class="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg p-2 outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Data de Conclusão</label>
+                                    <input type="date" id="detailEndDate" value="${book.endDate || ''}" onchange="updateDetailDates()" class="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg p-2 outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Opção de Citações / Trechos Favoritos -->
+                        <div class="border border-slate-200 p-3.5 rounded-2xl space-y-3">
+                            <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                                <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"></path></svg>
+                                Citações & Anotações
+                            </h3>
+
+                            <!-- Formulário para Adicionar Citação -->
+                            <div class="flex flex-col gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                                <textarea id="quoteTextInput" rows="2" placeholder="Digite uma citação ou trecho marcante..." class="w-full p-2.5 text-xs bg-white border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+                                <div class="flex gap-2">
+                                    <input type="number" id="quotePageInput" placeholder="Pág (opcional)" class="w-28 p-2 text-xs bg-white border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500">
+                                    <button onclick="addQuote()" class="flex-grow bg-indigo-600 text-white font-semibold text-xs py-2 px-3 rounded-lg hover:bg-indigo-700 transition-colors">Adicionar Citação</button>
+                                </div>
+                            </div>
+
+                            <!-- Lista de Citações Salvas -->
+                            <div id="quotesList" class="space-y-2 max-h-40 overflow-y-auto">
+                                ${renderQuotesListHTML(book.quotes)}
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- ABA 2: INFORMAÇÕES DETALHADAS DO LIVRO -->
+                    <div id="tabInfoContent" class="hidden space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <span class="block text-[10px] font-bold text-slate-400 uppercase">Título</span>
+                                <span class="text-xs font-semibold text-slate-800">${book.title}</span>
+                            </div>
+                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <span class="block text-[10px] font-bold text-slate-400 uppercase">Autor</span>
+                                <span class="text-xs font-semibold text-slate-800">${book.author}</span>
+                            </div>
+                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <span class="block text-[10px] font-bold text-slate-400 uppercase">Tradutor</span>
+                                <span class="text-xs font-semibold text-slate-800">${book.translator || 'Não informado'}</span>
+                            </div>
+                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <span class="block text-[10px] font-bold text-slate-400 uppercase">Idioma</span>
+                                <span class="text-xs font-semibold text-slate-800">${book.language || 'Português'}</span>
+                            </div>
+                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <span class="block text-[10px] font-bold text-slate-400 uppercase">Editora</span>
+                                <span class="text-xs font-semibold text-slate-800">${book.publisher || 'Não informada'}</span>
+                            </div>
+                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <span class="block text-[10px] font-bold text-slate-400 uppercase">Data / Ano da Publicação</span>
+                                <span class="text-xs font-semibold text-slate-800">${book.year || 'Não informado'}</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <span class="block text-[10px] font-bold text-slate-400 uppercase mb-1">ISBN</span>
+                            <span class="text-xs font-mono font-medium text-slate-700">${book.isbn || 'Não informado'}</span>
+                        </div>
+
+                        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                            <span class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Descrição / Sinopse</span>
+                            <p class="text-xs text-slate-600 leading-relaxed whitespace-pre-line max-h-48 overflow-y-auto">${book.description || 'Nenhuma descrição informada para este livro.'}</p>
+                        </div>
+
+                        <button onclick="openFormModal('${book.id}')" class="w-full py-2.5 bg-slate-100 text-indigo-700 hover:bg-slate-200 rounded-xl font-semibold text-xs transition-colors flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                            Editar Informações do Livro
+                        </button>
+                    </div>
+
+                </div>
+
+                <!-- Rodapé de Ações do Modal -->
+                <div class="p-3 sm:p-4 bg-slate-50 border-t border-slate-200 flex flex-col-reverse sm:flex-row justify-between items-center gap-2">
+                    <button id="deleteBtn" onclick="requestDelete('${book.id}')" class="w-full sm:w-auto text-rose-500 hover:bg-rose-50 px-3.5 py-2.5 rounded-xl transition-colors font-medium text-xs flex items-center justify-center gap-1 min-h-[40px]">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        Remover Livro
+                    </button>
+                    
+                    <button onclick="saveProgress()" class="w-full sm:w-auto bg-indigo-600 text-white px-5 py-2.5 rounded-xl shadow-md hover:bg-indigo-700 transition-all active:scale-95 font-semibold text-xs sm:text-sm min-h-[40px]">
+                        Salvar Alterações
+                    </button>
+                </div>
+            `;
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex', 'modal-enter');
+            content.classList.add('modal-content-enter');
+
+            // Garante que a aba ativa padrão seja 'notas'
+            switchBookTab('notas');
+        }
+
+        function renderQuotesListHTML(quotes) {
+            if (!quotes || quotes.length === 0) {
+                return `<p class="text-[11px] text-slate-400 italic text-center py-2">Nenhuma citação cadastrada ainda.</p>`;
+            }
+
+            return quotes.map(q => `
+                <div class="bg-indigo-50/50 p-2.5 rounded-xl border border-indigo-100 flex justify-between items-start gap-2 relative group">
+                    <div class="text-xs text-slate-700 leading-relaxed italic">
+                        "${q.text}"
+                        ${q.page ? `<span class="inline-block font-bold text-indigo-600 text-[10px] not-italic ml-1 bg-white px-1.5 py-0.5 rounded border border-indigo-200">pág. ${q.page}</span>` : ''}
+                    </div>
+                    <button onclick="deleteQuote('${q.id}')" title="Excluir citação" class="text-slate-400 hover:text-rose-600 p-1 rounded transition-colors flex-shrink-0">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function addQuote() {
+            if (!currentEditingBookId) return;
+            const bookIndex = books.findIndex(b => b.id === currentEditingBookId);
+            if (bookIndex === -1) return;
+
+            const textInput = document.getElementById('quoteTextInput');
+            const pageInput = document.getElementById('quotePageInput');
+
+            const text = textInput ? textInput.value.trim() : '';
+            const page = pageInput ? pageInput.value.trim() : '';
+
+            if (!text) {
+                showToast("Escreva o texto da citação antes de adicionar.", "error");
+                return;
+            }
+
+            if (!books[bookIndex].quotes) {
+                books[bookIndex].quotes = [];
+            }
+
+            books[bookIndex].quotes.unshift({
+                id: Date.now().toString(),
+                text: text,
+                page: page
+            });
+
+            saveBooks();
+            
+            // Recarrega lista
+            const quotesList = document.getElementById('quotesList');
+            if (quotesList) {
+                quotesList.innerHTML = renderQuotesListHTML(books[bookIndex].quotes);
+            }
+
+            textInput.value = '';
+            pageInput.value = '';
+            showToast("Citação adicionada com sucesso!", "success");
+        }
+
+        function deleteQuote(quoteId) {
+            if (!currentEditingBookId) return;
+            const bookIndex = books.findIndex(b => b.id === currentEditingBookId);
+            if (bookIndex === -1) return;
+
+            books[bookIndex].quotes = (books[bookIndex].quotes || []).filter(q => q.id !== quoteId);
+            saveBooks();
+
+            const quotesList = document.getElementById('quotesList');
+            if (quotesList) {
+                quotesList.innerHTML = renderQuotesListHTML(books[bookIndex].quotes);
+            }
+            showToast("Citação removida.", "info");
+        }
+
+        // Atualização em tempo real das datas no modal de detalhes
+        function updateDetailDates() {
+            if (!currentEditingBookId) return;
+            const bookIndex = books.findIndex(b => b.id === currentEditingBookId);
+            if (bookIndex === -1) return;
+
+            const startDate = document.getElementById('detailStartDate').value;
+            const endDate = document.getElementById('detailEndDate').value;
+
+            books[bookIndex].startDate = startDate;
+            books[bookIndex].endDate = endDate;
+            saveBooks();
+
+            const display = document.getElementById('readingDaysDisplay');
+            if (display) {
+                display.textContent = getReadingDaysText(books[bookIndex]) || "Datas não informadas";
+            }
+        }
+
+        function setBookRating(rating) {
+            if (!currentEditingBookId) return;
+            const bookIndex = books.findIndex(b => b.id === currentEditingBookId);
+            if (bookIndex !== -1) {
+                books[bookIndex].rating = rating;
+                saveBooks();
+                
+                // Atualizar visual das estrelas no modal
+                const container = document.getElementById('starContainer');
+                if (container) {
+                    container.innerHTML = [1, 2, 3, 4, 5].map(star => `
+                        <button onclick="setBookRating(${star})" class="p-0.5 hover:scale-125 transition-transform" title="${star} estrela(s)">
+                            <svg class="w-5 h-5 ${star <= rating ? 'fill-current text-amber-400' : 'text-slate-300 fill-current'}" viewBox="0 0 20 20">
+                                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                            </svg>
+                        </button>
+                    `).join('');
+                }
+                
+                showToast(`Avaliado com ${rating} estrela(s)!`, "success");
+            }
+        }
+
+        function closeBookDetails() {
+            const modal = document.getElementById('bookModal');
+            const content = document.getElementById('bookModalContent');
+            
+            modal.classList.add('hidden');
+            modal.classList.remove('flex', 'modal-enter');
+            content.classList.remove('modal-content-enter');
+            currentEditingBookId = null;
+        }
+
+        function syncInputs(source) {
+            const range = document.getElementById('progressRange');
+            const number = document.getElementById('progressNumber');
+            const maxVal = parseInt(range.max) || 1;
+            
+            if (source === 'range') {
+                number.value = range.value;
+            } else {
+                let val = parseInt(number.value) || 0;
+                if (val > maxVal) val = maxVal;
+                if (val < 0) val = 0;
+                number.value = val;
+                range.value = val;
+            }
+            
+            const percentDisplay = document.getElementById('modalPercentage');
+            let percentage = Math.round((range.value / maxVal) * 100);
+            if(percentage > 100) percentage = 100;
+            percentDisplay.textContent = `${percentage}%`;
+
+            // Auto-preenche data de término se concluir a leitura e tiver data de início
+            if (percentage === 100) {
+                const endDateInput = document.getElementById('detailEndDate');
+                if (endDateInput && !endDateInput.value) {
+                    const today = new Date().toISOString().split('T')[0];
+                    endDateInput.value = today;
+                    updateDetailDates();
+                }
+            }
+        }
+
+        function saveProgress() {
+            if (!currentEditingBookId) return;
+            
+            const readPages = parseInt(document.getElementById('progressNumber').value) || 0;
+            const bookIndex = books.findIndex(b => b.id === currentEditingBookId);
+            
+            if (bookIndex !== -1) {
+                books[bookIndex].readPages = readPages;
+                
+                saveBooks();
+                renderBooks();
+                closeBookDetails();
+                
+                if (readPages >= books[bookIndex].totalPages) {
+                    showToast("Parabéns por concluir a leitura! 🎉", "success", 4000);
+                } else {
+                    showToast("Progresso salvo com sucesso.", "success");
+                }
+            }
+        }
+
+        function openFormModal(bookId = null, initialData = {}) {
+            closeBookDetails();
+            
+            const modal = document.getElementById('formModal');
+            const content = document.getElementById('formModalContent');
+            const titleEl = document.getElementById('formModalTitle');
+            
+            const editIdInput = document.getElementById('editBookId');
+            const titleInput = document.getElementById('formTitle');
+            const authorInput = document.getElementById('formAuthor');
+            const translatorInput = document.getElementById('formTranslator');
+            const languageInput = document.getElementById('formLanguage');
+            const publisherInput = document.getElementById('formPublisher');
+            const yearInput = document.getElementById('formYear');
+            const descriptionInput = document.getElementById('formDescription');
+            const isbnInput = document.getElementById('formIsbn');
+            const pagesInput = document.getElementById('formTotalPages');
+            const startDateInput = document.getElementById('formStartDate');
+            const endDateInput = document.getElementById('formEndDate');
+            const ratingInput = document.getElementById('formRating');
+            const coverInput = document.getElementById('formCover');
+
+            if (bookId) {
+                const book = books.find(b => b.id === bookId);
+                if (!book) return;
+
+                titleEl.textContent = "Editar Livro";
+                editIdInput.value = book.id;
+                titleInput.value = book.title || "";
+                authorInput.value = book.author || "";
+                translatorInput.value = book.translator || "";
+                languageInput.value = book.language || "Português";
+                publisherInput.value = book.publisher || "";
+                yearInput.value = book.year || "";
+                descriptionInput.value = book.description || "";
+                isbnInput.value = book.isbn || "";
+                pagesInput.value = book.totalPages || 200;
+                startDateInput.value = book.startDate || "";
+                endDateInput.value = book.endDate || "";
+                ratingInput.value = book.rating || 0;
+                coverInput.value = book.cover.includes('placehold.co') ? "" : book.cover;
+            } else {
+                titleEl.textContent = "Cadastrar Livro Manualmente";
+                editIdInput.value = "";
+                document.getElementById('bookForm').reset();
+                pagesInput.value = 200;
+                startDateInput.value = "";
+                endDateInput.value = "";
+                ratingInput.value = 0;
+                languageInput.value = "Português";
+                if (initialData.isbn) {
+                    isbnInput.value = initialData.isbn;
+                }
+            }
+
+            updateCoverPreview();
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex', 'modal-enter');
+            content.classList.add('modal-content-enter');
+        }
+
+        function closeFormModal() {
+            const modal = document.getElementById('formModal');
+            const content = document.getElementById('formModalContent');
+            
+            modal.classList.add('hidden');
+            modal.classList.remove('flex', 'modal-enter');
+            content.classList.remove('modal-content-enter');
+        }
+
+        function updateCoverPreview() {
+            const url = document.getElementById('formCover').value.trim();
+            const img = document.getElementById('coverPreview');
+            const placeholder = document.getElementById('coverPreviewPlaceholder');
+
+            if (url) {
+                img.src = url;
+                img.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+                img.onerror = () => {
+                    img.classList.add('hidden');
+                    placeholder.classList.remove('hidden');
+                };
+            } else {
+                img.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+            }
+        }
+
+        function saveBookForm(event) {
+            event.preventDefault();
+            
+            const bookId = document.getElementById('editBookId').value;
+            const title = document.getElementById('formTitle').value.trim();
+            const author = document.getElementById('formAuthor').value.trim();
+            const translator = document.getElementById('formTranslator').value.trim();
+            const language = document.getElementById('formLanguage').value.trim() || 'Português';
+            const publisher = document.getElementById('formPublisher').value.trim() || 'Editora Independente';
+            const year = document.getElementById('formYear').value.trim() || 'N/D';
+            const description = document.getElementById('formDescription').value.trim();
+            const isbn = document.getElementById('formIsbn').value.trim();
+            const totalPages = parseInt(document.getElementById('formTotalPages').value) || 200;
+            const startDate = document.getElementById('formStartDate').value;
+            const endDate = document.getElementById('formEndDate').value;
+            const rating = parseInt(document.getElementById('formRating').value) || 0;
+            let cover = document.getElementById('formCover').value.trim();
+
+            if (!cover) {
+                cover = `https://placehold.co/240x360/4f46e5/ffffff?text=${encodeURIComponent(title.substring(0, 15))}`;
+            }
+
+            if (bookId) {
+                const index = books.findIndex(b => b.id === bookId);
+                if (index !== -1) {
+                    books[index].title = title;
+                    books[index].author = author;
+                    books[index].translator = translator;
+                    books[index].language = language;
+                    books[index].publisher = publisher;
+                    books[index].year = year;
+                    books[index].description = description;
+                    books[index].isbn = isbn;
+                    books[index].totalPages = totalPages;
+                    books[index].startDate = startDate;
+                    books[index].endDate = endDate;
+                    books[index].rating = rating;
+                    books[index].cover = cover;
+                    
+                    if (books[index].readPages > totalPages) {
+                        books[index].readPages = totalPages;
+                    }
+
+                    showToast("Dados do livro atualizados!", "success");
+                }
+            } else {
+                const newBook = {
+                    id: Date.now().toString(),
+                    isbn: isbn,
+                    title: title,
+                    author: author,
+                    translator: translator,
+                    language: language,
+                    publisher: publisher,
+                    year: year,
+                    description: description,
+                    cover: cover,
+                    totalPages: totalPages,
+                    readPages: 0,
+                    startDate: startDate,
+                    endDate: endDate,
+                    rating: rating,
+                    quotes: []
+                };
+                books.unshift(newBook);
+                showToast("Novo livro cadastrado com sucesso!", "success");
+            }
+
+            saveBooks();
+            renderBooks();
+            closeFormModal();
+        }
+
+        function requestDelete(id) {
+            const btn = document.getElementById('deleteBtn');
+            btn.innerHTML = 'Confirmar Exclusão?';
+            btn.classList.add('bg-rose-600', 'text-white');
+            btn.classList.remove('text-rose-500', 'hover:bg-rose-50');
+            
+            btn.onclick = () => confirmDelete(id);
+            
+            setTimeout(() => {
+                const currentBtn = document.getElementById('deleteBtn');
+                if (currentBtn) {
+                    currentBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg> Remover`;
+                    currentBtn.classList.remove('bg-rose-600', 'text-white');
+                    currentBtn.classList.add('text-rose-500', 'hover:bg-rose-50');
+                    currentBtn.onclick = () => requestDelete(id);
+                }
+            }, 3500);
+        }
+
+        function confirmDelete(id) {
+            books = books.filter(b => b.id !== id);
+            saveBooks();
+            renderBooks();
+            closeBookDetails();
+            showToast("Livro removido da sua estante.", "info");
+        }
+    </script>
+</body>
+</html>
